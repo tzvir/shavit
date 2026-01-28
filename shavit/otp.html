@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OTP Verification</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .icon {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 40px;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .otp-container {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .otp-input {
+            width: 50px;
+            height: 60px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            transition: all 0.3s ease;
+        }
+
+        .otp-input:focus {
+            outline: none;
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .otp-input:disabled {
+            background: #f5f5f5;
+        }
+
+        .verify-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .verify-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .verify-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .resend-container {
+            margin-top: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .resend-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .resend-link:hover {
+            text-decoration: underline;
+        }
+
+        .resend-link.disabled {
+            color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="icon">🔒</div>
+        <h1>Enter OTP Code</h1>
+        <p class="subtitle">We've sent a 6-digit code to your device</p>
+        
+        <div class="otp-container">
+            <input type="text" class="otp-input" maxlength="1" pattern="[0-9]" inputmode="numeric">
+            <input type="text" class="otp-input" maxlength="1" pattern="[0-9]" inputmode="numeric">
+            <input type="text" class="otp-input" maxlength="1" pattern="[0-9]" inputmode="numeric">
+            <input type="text" class="otp-input" maxlength="1" pattern="[0-9]" inputmode="numeric">
+            <input type="text" class="otp-input" maxlength="1" pattern="[0-9]" inputmode="numeric">
+            <input type="text" class="otp-input" maxlength="1" pattern="[0-9]" inputmode="numeric">
+        </div>
+
+        <button class="verify-btn" onclick="verifyOTP()">Verify OTP</button>
+
+        <div class="message" id="message"></div>
+
+        <div class="resend-container">
+            Didn't receive the code? 
+            <a class="resend-link" id="resendLink" onclick="resendOTP()">Resend OTP</a>
+            <span id="timer"></span>
+        </div>
+    </div>
+
+    <script>
+        const inputs = document.querySelectorAll('.otp-input');
+        const verifyBtn = document.querySelector('.verify-btn');
+        const messageDiv = document.getElementById('message');
+        const resendLink = document.getElementById('resendLink');
+        const timerSpan = document.getElementById('timer');
+
+        // Auto-focus first input
+        inputs[0].focus();
+
+        // Handle input events
+        inputs.forEach((input, index) => {
+            input.addEventListener('input', (e) => {
+                const value = e.target.value;
+                
+                // Only allow numbers
+                if (!/^\d*$/.test(value)) {
+                    e.target.value = '';
+                    return;
+                }
+
+                // Move to next input
+                if (value && index < inputs.length - 1) {
+                    inputs[index + 1].focus();
+                }
+
+                // Enable/disable verify button
+                updateVerifyButton();
+            });
+
+            // Handle backspace
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && !e.target.value && index > 0) {
+                    inputs[index - 1].focus();
+                }
+            });
+
+            // Handle paste
+            input.addEventListener('paste', (e) => {
+                e.preventDefault();
+                const pastedData = e.clipboardData.getData('text').slice(0, 6);
+                
+                if (/^\d+$/.test(pastedData)) {
+                    pastedData.split('').forEach((char, i) => {
+                        if (inputs[i]) {
+                            inputs[i].value = char;
+                        }
+                    });
+                    inputs[Math.min(pastedData.length, inputs.length - 1)].focus();
+                    updateVerifyButton();
+                }
+            });
+        });
+
+        function updateVerifyButton() {
+            const allFilled = Array.from(inputs).every(input => input.value !== '');
+            verifyBtn.disabled = !allFilled;
+        }
+
+        function getOTP() {
+            return Array.from(inputs).map(input => input.value).join('');
+        }
+
+        function verifyOTP() {
+            const otp = getOTP();
+            
+            // Simulate API call
+            messageDiv.className = 'message';
+            messageDiv.style.display = 'none';
+            
+            // Disable inputs during verification
+            inputs.forEach(input => input.disabled = true);
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = 'Verifying...';
+
+            // Simulate verification (replace with actual API call)
+            setTimeout(() => {
+                // For demo purposes, accept "123456" as valid OTP
+                if (otp === '123456') {
+                    messageDiv.textContent = '✓ OTP verified successfully!';
+                    messageDiv.className = 'message success';
+                } else {
+                    messageDiv.textContent = '✗ Invalid OTP. Please try again.';
+                    messageDiv.className = 'message error';
+                    
+                    // Re-enable inputs
+                    inputs.forEach(input => {
+                        input.disabled = false;
+                        input.value = '';
+                    });
+                    inputs[0].focus();
+                }
+                
+                verifyBtn.textContent = 'Verify OTP';
+                updateVerifyButton();
+            }, 1500);
+        }
+
+        function resendOTP() {
+            if (resendLink.classList.contains('disabled')) return;
+
+            messageDiv.textContent = 'OTP resent successfully!';
+            messageDiv.className = 'message success';
+            
+            // Clear inputs
+            inputs.forEach(input => {
+                input.value = '';
+                input.disabled = false;
+            });
+            inputs[0].focus();
+            updateVerifyButton();
+
+            // Start countdown timer
+            startResendTimer();
+
+            // Hide message after 3 seconds
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        function startResendTimer() {
+            let timeLeft = 30;
+            resendLink.classList.add('disabled');
+            
+            const countdown = setInterval(() => {
+                timerSpan.textContent = ` (${timeLeft}s)`;
+                timeLeft--;
+                
+                if (timeLeft < 0) {
+                    clearInterval(countdown);
+                    timerSpan.textContent = '';
+                    resendLink.classList.remove('disabled');
+                }
+            }, 1000);
+        }
+
+        // Start initial timer
+        startResendTimer();
+    </script>
+</body>
+</html>
